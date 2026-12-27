@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TransitTrack - Live Bus Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+        }
+        #header {
+            padding: 10px;
+            background-color: #2c7be5;
+            color: white;
+            text-align: center;
+        }
+        #map {
+            height: 80vh;
+            flex: 1;
+        }
+        #searchBox {
+            padding: 20px;
+            text-align: center;
+            background-color: white;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        #searchBox button {
+            padding: 10px 24px;
+            margin-left: 8px;
+            font-size: 15px;
+            background-color: #2c7be5;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            vertical-align: top;
+        }
+        #searchBox button:hover {
+            background-color: #1a5bb8;
+        }
+        #searchResults {
+            padding: 10px;
+            background-color: #fff8e1;
+            font-size: 14px;
+        }
+        .bus-result {
+            margin-bottom: 10px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background: white;
+            cursor: pointer;
+        }
+        .bus-result:hover {
+            background-color: #e3f2fd;
+        }
+        #mapContainer {
+            display: none;
+        }
+        #map {
+            height: 80vh;
+            width: 100%;
+        }
+        #backButton {
+            padding: 8px 15px;
+            margin: 10px;
+            cursor: pointer;
+        }
+        .bus-icon {
+            font-size: 24px;
+            text-align: center;
+        }
+        .suggestions-list {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            width: 100%;
+            max-height: 220px;
+            overflow-y: auto;
+            z-index: 1000;
+            text-align: left;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+        }
+        .suggestion-item {
+            padding: 10px 14px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 14px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+        .suggestion-item:hover {
+            background-color: #e8f0fe;
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="header">
+    <a href="index.html" style="position:absolute; left:16px; top:16px; color:white; text-decoration:none; font-size:15px;">🏠 Home</a>
+    <h2>TransitTrack - Find Your Bus</h2>
+</div>
+
+<div id="searchSection">
+
+    <div id="searchResults"></div>
+</div>
+<div id="searchBox">
+    <div style="position: relative; display: inline-block; width: 220px; vertical-align: top;">
+        <input type="text" id="fromStopInput" placeholder="From Stop" oninput="filterStopSuggestions('from')" autocomplete="off"
+               style="width: 100%; box-sizing: border-box; padding: 10px 14px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; outline: none;">
+        <input type="hidden" id="fromStop">
+        <div id="fromSuggestions" class="suggestions-list" style="display: none;"></div>
+
+    </div>
+    <div style="position: relative; display: inline-block; width: 220px; vertical-align: top; margin-left: 8px;">
+        <input type="text" id="toStopInput" placeholder="To Stop" oninput="filterStopSuggestions('to')" autocomplete="off"
+               style="width: 100%; box-sizing: border-box; padding: 10px 14px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; outline: none;">
+        <input type="hidden" id="toStop">
+        <div id="toSuggestions" class="suggestions-list" style="display: none;"></div>
+    </div>
+    <button onclick="searchBuses()">Search</button>
+
+    <div style="margin-top: 14px;">
+        <button onclick="useNearestStop()" id="nearestStopBtn"
+                style="padding: 9px 20px; font-size: 14px; background-color: #ffffff; color: #2c7be5; border: 1px solid #2c7be5; border-radius: 6px; cursor: pointer;">
+            📍 Use My Current Location
+        </button>
+        <div id="nearestStopStatus" style="margin-top: 6px; font-size: 13px; color: #666;"></div>
+    </div>
+</div>
+<div id="mapContainer">
+    <button id="backButton" onclick="goBackToSearch()">← Back to Search</button>
+    <button id="recenterButton" onclick="recenterMap()" style="margin: 10px;">📍 Re-center on bus</button>
+    <div id="etaBox" style="margin: 10px; padding: 10px; background:#fff8e1; border-radius:6px; font-size:14px;">
+        Fetching ETA...
+    </div>
+    <div id="progressBarContainer" style="margin: 0 10px 6px; background:#e0e0e0; border-radius:6px; height:10px; overflow:hidden;">
+        <div id="progressBarFill" style="height:100%; width:0%; background:#2c7be5; transition: width 0.6s ease;"></div>
+    </div>
+    <div id="progressLabel" style="margin: 0 10px 4px; font-size:12px; color:#666;"></div>
+    <div id="lastUpdatedLabel" style="margin: 0 10px 10px; font-size:12px; color:#999;"></div>
+    <div style="display:flex; gap:10px;">
+        <div id="map"></div>
+        <div id="stopsList" style="width:220px; max-height:80vh; overflow-y:auto; border-left:1px solid #ddd; padding:10px; font-size:14px;"></div>
+    </div>
+</div>
+
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    let map = null;
+    let trackingStops = [];
+    let lastUpdatedAt = null;
+    let freshnessInterval = null;
+    let busMarker = null;
+    let trackingAssignmentId = null;
+    let trackingInterval = null;
+    let prevBusLat = null;
+    let prevBusLon = null;
+    let autoFollow = true;
+
+    let allStopsCache = [];
+
+
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function calculateBearing(lat1, lon1, lat2, lon2) {
+        const toRad = deg => deg * Math.PI / 180;
+        const toDeg = rad => rad * 180 / Math.PI;
+        const dLon = toRad(lon2 - lon1);
+        const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+        const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+            Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+        const bearing = toDeg(Math.atan2(y, x));
+        return (bearing + 360) % 360;
+    }
+
+    function loadStopDropdowns() {
+        fetch("http://localhost:8081/api/stops")
+            .then(response => response.json())
+            .then(stops => {
+                allStopsCache = stops;
+            })
+            .catch(error => console.error("Error loading stops:", error));
+    }
+
+    function filterStopSuggestions(which) {
+        const inputBox = document.getElementById(which + "StopInput");
+        const suggestionsBox = document.getElementById(which + "Suggestions");
+        const query = inputBox.value.toLowerCase();
+
+        document.getElementById(which + "Stop").value = "";
+
+        if (query.length === 0) {
+            suggestionsBox.style.display = "none";
+            return;
+        }
+
+        const matches = allStopsCache.filter(stop => stop.stopName.toLowerCase().includes(query));
+
+        if (matches.length === 0) {
+            suggestionsBox.innerHTML = "<div class='suggestion-item'>No matching stops</div>";
+            suggestionsBox.style.display = "block";
+            return;
+        }
+
+        suggestionsBox.innerHTML = "";
+        matches.forEach(stop => {
+            const item = document.createElement("div");
+            item.className = "suggestion-item";
+            item.innerText = stop.stopName;
+            item.onclick = function() {
+                inputBox.value = stop.stopName;
+                document.getElementById(which + "Stop").value = stop.stopId;
+                suggestionsBox.style.display = "none";
+            };
+            suggestionsBox.appendChild(item);
+        });
+
+        suggestionsBox.style.display = "block";
+    }
+
+    function useNearestStop() {
+        const statusDiv = document.getElementById("nearestStopStatus");
+
+        if (!navigator.geolocation) {
+            statusDiv.innerText = "Geolocation not supported by this browser.";
+            return;
+        }
+
+        statusDiv.innerText = "Finding your location...";
+
+        navigator.geolocation.getCurrentPosition(
+            position => {
+                const lat = position.coords.latitude;
+                const lon = position.coords.longitude;
+
+                fetch("http://localhost:8081/api/nearest-stop", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ latitude: lat, longitude: lon })
+                })
+                    .then(response => response.json())
+                    .then(stop => {
+                        if (!stop || !stop.stopName) {
+                            statusDiv.innerText = "No nearby stops found.";
+                            return;
+                        }
+                        document.getElementById("fromStopInput").value = stop.stopName;
+                        document.getElementById("fromStop").value = stop.stopId;
+                        statusDiv.innerText = "Nearest stop: " + stop.stopName;
+                    })
+                    .catch(error => {
+                        statusDiv.innerText = "Error finding nearest stop.";
+                        console.error(error);
+                    });
+            },
+            error => {
+                statusDiv.innerText = "Could not get your location. Please allow location access.";
+                console.error(error);
+            }
+        );
+    }
+
+    function searchBuses() {
+        const fromStopId = document.getElementById("fromStop").value;
+        const toStopId = document.getElementById("toStop").value;
+
+        if (!fromStopId || !toStopId) {
+            alert("Please select both From and To stops.");
+            return;
+        }
+
+        fetch("http://localhost:8081/api/search/buses?fromStopId=" + fromStopId + "&toStopId=" + toStopId)
+            .then(response => response.json())
+            .then(results => {
+                const resultsDiv = document.getElementById("searchResults");
+                resultsDiv.innerHTML = "";
+
+                if (results.length === 0) {
+                    resultsDiv.innerHTML = "<p>No buses currently running for this route.</p>";
+                    return;
+                }
+
+                results.forEach(result => {
+                    const stopNames = result.stopsOnRoute.map(s => s.stopName).join(" → ");
+                    const div = document.createElement("div");
+                    div.className = "bus-result";
+                    div.innerHTML = "<strong>Bus ID: " + result.assignment.busId + "</strong><br>" +
+                        "Route: " + stopNames + "<br>" +
+                        "<em>Click to track this bus</em>";
+                    div.onclick = function() {
+                        trackBus(result.assignment.assignmentId, result.assignment.busId, result.stopsOnRoute, fromStopId);
+                    };
+                    resultsDiv.appendChild(div);
+                });
+            })
+            .catch(error => console.error("Error searching buses:", error));
+    }
+
+    let trackingStopId = null;
+
+    function trackBus(assignmentId, busId, stopsOnRoute, fromStopId) {
+        localStorage.setItem("trackingAssignmentId", assignmentId);
+        localStorage.setItem("trackingSavedDate", new Date().toISOString().slice(0, 10));   // add this line
+        localStorage.setItem("trackingBusId", busId);
+        trackingAssignmentId = assignmentId;
+        trackingStopId = fromStopId;
+        trackingStops = stopsOnRoute;
+        localStorage.setItem("trackingAssignmentId", assignmentId);
+        localStorage.setItem("trackingBusId", busId);
+
+        localStorage.setItem("trackingFromStopId", fromStopId);
+        prevBusLat = null;
+        prevBusLon = null;
+
+        document.getElementById("searchSection").style.display = "none";
+        document.getElementById("mapContainer").style.display = "block";
+
+        if (map) {
+            map.remove();
+        }
+
+        const firstStop = stopsOnRoute[0];
+        map = L.map('map').setView([firstStop.latitude, firstStop.longitude], 13);
+
+        map.on('dragstart', function() {
+            autoFollow = false;
+        });
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        const routeCoordinates = stopsOnRoute.map(stop => [stop.latitude, stop.longitude]);
+        L.polyline(routeCoordinates, { color: 'blue', weight: 4 }).addTo(map);
+
+        stopsOnRoute.forEach(stop => {
+            const isNextStop = fromStopId && String(stop.stopId) === String(fromStopId);
+            L.marker([stop.latitude, stop.longitude], {
+                icon: isNextStop
+                    ? L.divIcon({ html: '🟠', className: 'bus-icon', iconSize: [22, 22], iconAnchor: [11, 11] })
+                    : L.divIcon({ html: '⚪', className: 'bus-icon', iconSize: [16, 16], iconAnchor: [8, 8] })
+            }).addTo(map).bindPopup(stop.stopName);
+        });
+
+        const stopsListDiv = document.getElementById("stopsList");
+        stopsListDiv.innerHTML = "<strong>Stops on this route</strong><br><br>";
+        stopsOnRoute.forEach((stop, index) => {
+            const isNextStop = fromStopId && String(stop.stopId) === String(fromStopId);
+            const item = document.createElement("div");
+            item.style.padding = "6px 0";
+            item.style.borderBottom = "1px solid #eee";
+            item.style.fontWeight = isNextStop ? "bold" : "normal";
+            item.style.color = isNextStop ? "#cc6600" : "#333";
+            item.innerText = (index + 1) + ". " + stop.stopName + (isNextStop ? " (your stop)" : "");
+            stopsListDiv.appendChild(item);
+        });
+
+        busMarker = null;
+
+        if (freshnessInterval) clearInterval(freshnessInterval);
+        freshnessInterval = setInterval(updateFreshnessLabel, 1000);
+
+        updateTrackedBusLocation();
+        trackingInterval = setInterval(updateTrackedBusLocation, 10000);
+    }
+
+    function updateTrackedBusLocation() {
+        if (!trackingAssignmentId) return;
+
+        fetch("http://localhost:8081/api/live-locations/latest/" + trackingAssignmentId)
+            .then(response => {
+                if (!response.ok || response.status === 204) return null;
+                return response.text().then(text => text ? JSON.parse(text) : null);
+            })
+            .then(location => {
+                if (!location) return;
+
+                lastUpdatedAt = Date.now();
+
+                let bearing = null;
+                if (prevBusLat !== null && prevBusLon !== null &&
+                    (prevBusLat !== location.latitude || prevBusLon !== location.longitude)) {
+                    bearing = calculateBearing(prevBusLat, prevBusLon, location.latitude, location.longitude);
+                }
+
+                if (busMarker) {
+                    busMarker.setLatLng([location.latitude, location.longitude]);
+                    if (bearing !== null) {
+                        const el = busMarker.getElement();
+                        const emojiDiv = el ? el.querySelector(".bus-emoji") : null;
+                        if (emojiDiv) emojiDiv.style.transform = "rotate(" + bearing + "deg)";
+                    }
+                } else {
+                    const busIcon = L.divIcon({
+                        html: '<div class="bus-emoji" style="transition: transform 0.4s;">🚌</div>',
+                        className: 'bus-icon',
+                        iconSize: [30, 30],
+                        iconAnchor: [15, 15]
+                    });
+                    busMarker = L.marker([location.latitude, location.longitude], { icon: busIcon })
+                        .addTo(map).bindPopup("Bus is here").openPopup();
+                }
+
+                prevBusLat = location.latitude;
+                prevBusLon = location.longitude;
+
+                if (autoFollow) {
+                    map.panTo([location.latitude, location.longitude], { animate: true });
+                }
+
+                updateProgressBar(location);
+            })
+            .catch(error => console.error("Error fetching bus location:", error));
+
+        if (!trackingStopId) return;
+        fetch("http://localhost:8081/api/eta?assignmentId=" + trackingAssignmentId + "&stopId=" + trackingStopId)
+            .then(response => response.json())
+            .then(eta => {
+                const box = document.getElementById("etaBox");
+                if (eta.etaMinutes !== undefined) {
+                    box.innerText = "Estimated arrival at " + eta.stopName + ": ~" + eta.etaMinutes + " min (" + eta.distanceKm + " km away)";
+                } else {
+                    box.innerText = eta.message || "ETA unavailable";
+                }
+            })
+            .catch(error => console.error("Error fetching ETA:", error));
+    }
+
+    function updateProgressBar(location) {
+        if (!trackingStops || trackingStops.length < 2) return;
+
+        let totalKm = 0;
+        for (let i = 0; i < trackingStops.length - 1; i++) {
+            totalKm += haversineKm(
+                trackingStops[i].latitude, trackingStops[i].longitude,
+                trackingStops[i + 1].latitude, trackingStops[i + 1].longitude
+            );
+        }
+
+        const firstStop = trackingStops[0];
+        const coveredKm = haversineKm(firstStop.latitude, firstStop.longitude, location.latitude, location.longitude);
+
+        let percent = totalKm > 0 ? (coveredKm / totalKm) * 100 : 0;
+        percent = Math.max(0, Math.min(100, percent));
+
+        document.getElementById("progressBarFill").style.width = percent.toFixed(0) + "%";
+        document.getElementById("progressLabel").innerText =
+            "Trip progress: ~" + percent.toFixed(0) + "% (" + coveredKm.toFixed(1) + " km of " + totalKm.toFixed(1) + " km)";
+    }
+
+    function updateFreshnessLabel() {
+        const label = document.getElementById("lastUpdatedLabel");
+        if (!lastUpdatedAt) {
+            label.innerText = "Waiting for first update...";
+            return;
+        }
+        const seconds = Math.floor((Date.now() - lastUpdatedAt) / 1000);
+        label.innerText = "Last updated " + seconds + "s ago";
+    }
+
+    function goBackToSearch() {
+        localStorage.removeItem("trackingAssignmentId");
+        localStorage.removeItem("trackingBusId");
+        localStorage.removeItem("trackingStopsOnRoute");
+        localStorage.removeItem("trackingFromStopId");
+        if (trackingInterval) {
+            clearInterval(trackingInterval);
+            trackingInterval = null;
+        }
+        if (freshnessInterval) {
+            clearInterval(freshnessInterval);
+            freshnessInterval = null;
+        }
+        trackingAssignmentId = null;
+        trackingStopId = null;
+        lastUpdatedAt = null;
+
+        document.getElementById("mapContainer").style.display = "none";
+        document.getElementById("searchSection").style.display = "block";
+    }
+
+    function recenterMap() {
+        autoFollow = true;
+        if (busMarker) {
+            map.panTo(busMarker.getLatLng(), { animate: true });
+        }
+    }
+
+    function goHome() {
+        localStorage.removeItem("trackingAssignmentId");
+        localStorage.removeItem("trackingSavedDate");
+        localStorage.removeItem("trackingBusId");
+        localStorage.removeItem("trackingStopsOnRoute");
+        localStorage.removeItem("trackingFromStopId");
+        window.location.href = "index.html";
+    }
+
+    loadStopDropdowns();
+
+    const savedAssignmentId = localStorage.getItem("trackingAssignmentId");
+    const savedDate = localStorage.getItem("trackingSavedDate");
+    const savedFromStopId = localStorage.getItem("trackingFromStopId");
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    if (savedAssignmentId && savedDate === todayStr) {
+        fetch("http://localhost:8081/api/live-locations")
+            .then(() => {
+                // re-fetch this assignment's current stop list fresh from backend
+                fetch("http://localhost:8081/api/search/buses?fromStopId=" + savedFromStopId + "&toStopId=" + savedFromStopId)
+                    .catch(() => {});
+            });
+        // Simplify: just clear and force a fresh search instead of guessing
+        localStorage.removeItem("trackingAssignmentId");
+        localStorage.removeItem("trackingSavedDate");
+        localStorage.removeItem("trackingBusId");
+        localStorage.removeItem("trackingStopsOnRoute");
+        localStorage.removeItem("trackingFromStopId");
+    }
+</script>
+
+</body>
+</html>

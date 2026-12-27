@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TransitTrack - Login</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .login-box {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            width: 300px;
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            background-color: #2c7be5;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #1a5bb8;
+        }
+        #message {
+            text-align: center;
+            margin-top: 10px;
+            color: red;
+        }
+        body {
+            background: linear-gradient(135deg, #0f1e46, #1e3a8a, #2c7be5);
+            min-height: 100vh;
+        }
+        .dashboard-box {
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+<div class="login-box">
+    <h2>TransitTrack Login</h2>
+    <input type="text" id="username" placeholder="Username">
+    <input type="password" id="password" placeholder="Password">
+    <button onclick="login()">Login</button>
+    <p id="message"></p>
+</div>
+
+<script>
+    function login() {
+        const username = document.getElementById("username").value;
+        const password = document.getElementById("password").value;
+
+        fetch("http://localhost:8081/api/auth/login", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ username: username, password: password })
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Invalid credentials");
+                }
+                return response.json();
+            })
+            .then(result => {
+                const role = result.role;
+                const userId = result.id;
+
+                localStorage.setItem("role", role.toLowerCase());
+                localStorage.setItem("userId", userId);
+
+                if (role === "ADMIN") {
+                    window.location.href = "admin-dashboard.html";
+                } else if (role === "DRIVER" || role === "CONDUCTOR") {
+                    window.location.href = "driver-dashboard.html";
+                }
+            })
+            .catch(error => {
+                document.getElementById("message").innerText = "Invalid username or password";
+                console.error(error);
+            });
+    }
+</script>
+
+</body>
+</html>

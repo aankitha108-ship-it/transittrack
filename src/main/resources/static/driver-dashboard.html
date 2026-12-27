@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TransitTrack - Driver Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 50px;
+        }
+        .dashboard-box {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            width: 350px;
+            text-align: center;
+        }
+        #status {
+            margin-top: 20px;
+            font-weight: bold;
+        }
+        .active {
+            color: green;
+        }
+        .inactive {
+            color: red;
+        }
+        .topbar {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            height: 60px;
+            padding: 0 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(90deg, #1e3a8a, #2c7be5);
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
+            z-index: 1000;
+        }
+        .brand {
+            color: #fff;
+            font-size: 20px;
+            font-weight: 700;
+            text-decoration: none;
+            letter-spacing: 0.3px;
+        }
+        .nav-actions { display: flex; align-items: center; gap: 12px; }
+        .nav-link {
+            color: #fff;
+            text-decoration: none;
+            font-size: 15px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            transition: background 0.2s;
+        }
+        .nav-link:hover { background: rgba(255, 255, 255, 0.18); }
+        .logout-btn {
+            background: #fff;
+            color: #c0392b;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .logout-btn:hover { background: #c0392b; color: #fff; }
+        body { padding-top: 60px; }   /* keeps the card from hiding under the bar */
+    </style>
+</head>
+<body>
+<nav class="topbar">
+    <a href="index.html" class="brand">🚌 TransitTrack</a>
+    <div class="nav-actions">
+        <a href="index.html" class="nav-link">🏠 Home</a>
+        <button class="logout-btn" onclick="logout()">⎋ Log out</button>
+    </div>
+</nav>
+<div class="dashboard-box">
+    <h2 id="welcomeMessage">Welcome</h2>
+    <div id="assignmentDetails" style="text-align: left; background: #f0f2f5; padding: 12px; border-radius: 5px; margin: 15px 0; font-size: 14px;">
+        Loading your assignment...
+    </div>
+    <p>Your live location is being shared automatically.</p>
+    <p id="status" class="inactive">Location: Not active</p>
+    <p style="color: #b8860b; font-size: 13px; margin-top: 15px;">
+        ⚠️ Keep this screen open and unlocked while on duty for accurate live tracking.
+    </p>
+</div>
+
+<script>
+    const role = localStorage.getItem("role");
+    const userId = localStorage.getItem("userId");
+
+    if (!role || !userId) {
+        window.location.href = "login.html";
+    }
+
+    document.getElementById("welcomeMessage").innerText =
+        "Welcome, " + (role === "driver" ? "Driver" : "Conductor") + " #" + userId;
+
+    let assignmentId = null;
+
+    let currentAssignment = null;
+
+    const SHIFT_WINDOWS = {
+        morning: { startHour: 6, endHour: 14 },   // 6:00 AM – 2:00 PM
+        evening: { startHour: 14, endHour: 22 }   // 2:00 PM – 10:00 PM
+    };
+
+    function logout() {
+        // stop GPS sharing first (driver/conductor pages only)
+        if (typeof watchId !== "undefined" && watchId !== null) navigator.geolocation.clearWatch(watchId);
+        if (typeof locationInterval !== "undefined") clearInterval(locationInterval);
+
+        localStorage.clear();      // or removeItem for just your login keys
+        sessionStorage.clear();
+        window.location.href = "login.html";
+    }
+
+    function isShiftActive(assignment) {
+        if (!assignment || !assignment.assignmentDate || !assignment.shift) return false;
+
+        const today = new Date();
+        const todayStr = today.getFullYear() + "-" +
+            String(today.getMonth() + 1).padStart(2, "0") + "-" +
+            String(today.getDate()).padStart(2, "0");
+
+        if (assignment.assignmentDate !== todayStr) return false;
+
+        const window = SHIFT_WINDOWS[assignment.shift.toLowerCase()];
+        if (!window) return true;
+
+        const currentHour = today.getHours() + today.getMinutes() / 60;
+        return currentHour >= window.startHour && currentHour < window.endHour;
+    }
+
+    function fetchAssignment() {
+        let url = "http://localhost:8081/api/assignments/find?";
+        if (role === "driver") {
+            url += "driverId=" + userId;
+        } else {
+            url += "conductorId=" + userId;
+        }
+
+        fetch(url)
+            .then(response => response.text())
+            .then(text => {
+                const data = text ? JSON.parse(text) : null;
+
+                if (data && data.assignmentId) {
+                    currentAssignment = data;
+
+                    if (isShiftActive(data)) {
+                        assignmentId = data.assignmentId;
+                        document.getElementById("status").innerText = "Assignment found. Starting location tracking...";
+                        displayAssignmentDetails(data, false);
+                    } else {
+                        assignmentId = null;
+                        document.getElementById("status").innerText = "Your shift has ended. Location sharing stopped.";
+                        document.getElementById("status").className = "inactive";
+                        displayAssignmentDetails(data, true);
+                    }
+                } else {
+                    assignmentId = null;
+                    currentAssignment = null;
+                    document.getElementById("status").innerText = "No assignment found for today.";
+                    document.getElementById("assignmentDetails").innerText = "You have no assignment scheduled for today.";
+                }
+            })
+            .catch(error => {
+                document.getElementById("status").innerText = "Error connecting to server.";
+                document.getElementById("assignmentDetails").innerText = "Could not load assignment. Please refresh.";
+                console.error(error);
+            });
+    }
+
+    function displayAssignmentDetails(assignment, shiftEnded) {
+        Promise.all([
+            fetch("http://localhost:8081/api/buses/" + assignment.busId)
+                .then(r => r.text())
+                .then(text => text ? JSON.parse(text) : null)
+                .catch(() => null),
+            fetch("http://localhost:8081/api/routes/" + assignment.routeId)
+                .then(r => r.text())
+                .then(text => text ? JSON.parse(text) : null)
+                .catch(() => null)
+        ]).then(([bus, route]) => {
+            const busInfo = bus ? bus.busNumber : ("Bus ID " + assignment.busId);
+            const routeInfo = route ? (route.routeName + " (" + route.source + " → " + route.destination + ")") : ("Route ID " + assignment.routeId);
+
+            document.getElementById("assignmentDetails").innerHTML =
+                "<strong>Today's Assignment" + (shiftEnded ? " (Shift Ended)" : "") + "</strong><br>" +
+                "Bus: " + busInfo + "<br>" +
+                "Route: " + routeInfo + "<br>" +
+                "Shift: " + assignment.shift.charAt(0).toUpperCase() + assignment.shift.slice(1);
+        });
+    }
+
+    function sendLocation(position) {
+        if (!assignmentId) {
+            console.log("No assignment yet, skipping location update.");
+            return;
+        }
+        const latitude = position.coords.latitude;
+        const longitude = position.coords.longitude;
+
+        const now = new Date().toISOString().slice(0, 19);
+
+        fetch("http://localhost:8081/api/live-locations", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                assignmentId: assignmentId,
+                latitude: latitude,
+                longitude: longitude,
+                recordedAt: now,
+                source: role
+            })
+        })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById("status").innerText = "Location: Active (last sent " + now + ")";
+                document.getElementById("status").className = "active";
+            })
+            .catch(error => {
+                document.getElementById("status").innerText = "Location: Error sending";
+                document.getElementById("status").className = "inactive";
+                console.error(error);
+            });
+    }
+
+    function handleError(error) {
+        document.getElementById("status").innerText = "Location: Permission denied or unavailable";
+        document.getElementById("status").className = "inactive";
+    }
+    fetchAssignment();
+
+    // Re-check every minute, so if the shift ends while this page is still open, tracking stops automatically
+    setInterval(fetchAssignment, 60000);
+
+    if (navigator.geolocation) {
+        setInterval(() => {
+            if (!assignmentId) return;
+            navigator.geolocation.getCurrentPosition(sendLocation, handleError);
+        }, 10000);
+
+        navigator.geolocation.getCurrentPosition(sendLocation, handleError);
+    } else {
+        document.getElementById("status").innerText = "Geolocation not supported by this browser";
+    }
+</script>
+
+</body>
+</html>

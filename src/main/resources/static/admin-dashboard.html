@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TransitTrack - Admin Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+        }
+        h2 {
+            color: #333;
+        }
+        .section {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 1px 5px rgba(0,0,0,0.1);
+        }
+        input, select {
+            padding: 8px;
+            margin: 5px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            padding: 8px 15px;
+            background-color: #2c7be5;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #1a5bb8;
+        }
+        .result-message {
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+            font-size: 13px;
+        }
+        th {
+            background-color: #f0f2f5;
+        }
+        .topbar {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            height: 60px;
+            padding: 0 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(90deg, #1e3a8a, #2c7be5);
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
+            z-index: 1000;
+        }
+        .brand {
+            color: #fff;
+            font-size: 20px;
+            font-weight: 700;
+            text-decoration: none;
+            letter-spacing: 0.3px;
+        }
+        .nav-actions { display: flex; align-items: center; gap: 12px; }
+        .nav-link {
+            color: #fff;
+            text-decoration: none;
+            font-size: 15px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            transition: background 0.2s;
+        }
+        .nav-link:hover { background: rgba(255, 255, 255, 0.18); }
+        .logout-btn {
+            background: #fff;
+            color: #c0392b;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .logout-btn:hover { background: #c0392b; color: #fff; }
+        body { padding-top: 60px; }   /* keeps the card from hiding under the bar */
+    </style>
+</head>
+<body>
+<nav class="topbar">
+    <a href="index.html" class="brand">🚌 TransitTrack</a>
+    <div class="nav-actions">
+        <a href="index.html" class="nav-link">🏠 Home</a>
+        <button class="logout-btn" onclick="logout()">⎋ Log out</button>
+    </div>
+</nav>
+<h2>TransitTrack - Admin Dashboard</h2>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<!-- BUS SECTION -->
+<div class="section">
+    <h3>Add Bus</h3>
+    <input type="text" id="busNumber" placeholder="Bus Number">
+    <input type="number" id="busCapacity" placeholder="Capacity">
+    <input type="text" id="busStatus" placeholder="Status (active/inactive)">
+    <button onclick="addBus()">Add Bus</button>
+    <div id="busMessage" class="result-message"></div>
+    <table id="busTable"><thead><tr><th>ID</th><th>Number</th><th>Capacity</th><th>Status</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</div>
+
+<!-- ROUTE SECTION -->
+<div class="section">
+    <h3>Add Route</h3>
+    <input type="text" id="routeName" placeholder="Route Name">
+    <input type="text" id="routeSource" placeholder="Source">
+    <input type="text" id="routeDestination" placeholder="Destination">
+    <button onclick="addRoute()">Add Route</button>
+    <div id="routeMessage" class="result-message"></div>
+    <table id="routeTable"><thead><tr><th>ID</th><th>Name</th><th>Source</th><th>Destination</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</div>
+
+<!-- DRIVER SECTION -->
+<div class="section">
+    <h3>Add Driver</h3>
+    <input type="text" id="driverName" placeholder="Name">
+    <input type="text" id="driverPhone" placeholder="Phone">
+    <input type="text" id="driverLicense" placeholder="License Number">
+    <input type="text" id="driverUsername" placeholder="Username">
+    <input type="text" id="driverPassword" placeholder="Password">
+    <button onclick="addDriver()">Add Driver</button>
+    <div id="driverMessage" class="result-message"></div>
+    <table id="driverTable"><thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Username</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</div>
+
+<!-- CONDUCTOR SECTION -->
+<div class="section">
+    <h3>Add Conductor</h3>
+    <input type="text" id="conductorName" placeholder="Name">
+    <input type="text" id="conductorPhone" placeholder="Phone">
+    <input type="text" id="conductorUsername" placeholder="Username">
+    <input type="text" id="conductorPassword" placeholder="Password">
+    <button onclick="addConductor()">Add Conductor</button>
+    <div id="conductorMessage" class="result-message"></div>
+    <table id="conductorTable"><thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Username</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</div>
+
+<!-- STOP SECTION -->
+
+<div class="section">
+    <h3>Add Stop</h3>
+    <p style="font-size: 13px; color: #666;">Search for an area, then click on the map to select the exact stop location.</p>
+    <div style="position: relative; width: 400px;">
+        <input type="text" id="mapSearchBox" placeholder="Search for a place (e.g. Bangalore, Hyderabad railway station)" style="width: 100%; box-sizing: border-box;" oninput="onSearchInput()">
+        <div id="suggestionsDropdown" style="position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid #ccc; border-radius: 4px; z-index: 1000; display: none;"></div>
+    </div>
+    <div id="mapSearchMessage" style="font-size: 13px; color: red;"></div>
+    <div id="stopMap" style="height: 400px; margin-bottom: 10px; border-radius: 5px;"></div>
+
+    <div style="font-size: 13px; color: #666; margin-bottom: 10px; background: #f9f9f9; padding: 10px; border-radius: 5px;">
+        <strong>Can't find the exact spot on the map above?</strong><br>
+        1. <a href="https://www.google.com/maps" target="_blank">Open Google Maps</a> in a new tab<br>
+        2. Right-click the exact location → click "What's here?"<br>
+        3. A card appears at the bottom showing two numbers separated by a comma (e.g., 16.2076, 77.3463)<br>
+        4. Copy the <strong>first</strong> number into the Latitude box below, and the <strong>second</strong> number into the Longitude box
+    </div>
+
+    <input type="text" id="stopName" placeholder="Stop Name">
+    <input type="text" id="stopLatitude" placeholder="Latitude">
+    <input type="text" id="stopLongitude" placeholder="Longitude">
+    <button onclick="addStop()">Add Stop</button>
+    <div id="stopMessage" class="result-message"></div>
+    <table id="stopTable"><thead><tr><th>ID</th><th>Name</th><th>Latitude</th><th>Longitude</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</div>
+
+<!-- ROUTE STOPS SECTION -->
+<div class="section">
+    <h3>Manage Route Stops (define which stops each route passes through, in order)</h3>
+    <select id="routeStopRouteId"><option value="">Select Route</option></select>
+    <select id="routeStopStopId"><option value="">Select Stop</option></select>
+    <input type="number" id="routeStopOrder" placeholder="Stop Order (1, 2, 3...)">
+    <button onclick="addRouteStop()">Add Stop to Route</button>
+    <div id="routeStopMessage" class="result-message"></div>
+
+    <h4>View Stops for a Route:</h4>
+    <select id="viewRouteStopsRouteId" onchange="loadRouteStopsForRoute()"><option value="">Select Route to View</option></select>
+    <table id="routeStopTable"><thead><tr><th>Order</th><th>Stop Name</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</div>
+
+<!-- ASSIGNMENT SECTION -->
+<div class="section">
+    <h3>Create Assignment</h3>
+    <select id="assignBusId"><option value="">Select Bus</option></select>
+    <select id="assignDriverId"><option value="">Select Driver</option></select>
+    <select id="assignConductorId"><option value="">Select Conductor</option></select>
+    <select id="assignRouteId"><option value="">Select Route</option></select>
+    <input type="date" id="assignDate" onchange="refreshAssignmentDropdowns()">
+    <select id="assignShift" onchange="refreshAssignmentDropdowns()">
+        <option value="morning">Morning (6 AM - 2 PM)</option>
+        <option value="evening">Evening (2 PM - 10 PM)</option>
+    </select>
+    <button onclick="addAssignment()">Create Assignment</button>
+    <div id="assignmentMessage" class="result-message"></div>
+    <label><input type="checkbox" id="showTodayOnly" checked onchange="loadAssignments()"> Show today's assignments only</label>
+    <table id="assignmentTable"><thead><tr><th>ID</th><th>Bus</th><th>Driver</th><th>Conductor</th><th>Route</th><th>Date</th><th>Shift</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    const BASE_URL = "http://localhost:8081/api";
+
+    // Set up the stop-selection map
+    const stopMap = L.map('stopMap').setView([16.2076, 77.3463], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(stopMap);
+    let searchDebounceTimer = null;
+
+    function logout() {
+        // stop GPS sharing first (driver/conductor pages only)
+        if (typeof watchId !== "undefined" && watchId !== null) navigator.geolocation.clearWatch(watchId);
+        if (typeof locationInterval !== "undefined") clearInterval(locationInterval);
+
+        localStorage.clear();      // or removeItem for just your login keys
+        sessionStorage.clear();
+        window.location.href = "login.html";
+    }
+
+    function onSearchInput() {
+        clearTimeout(searchDebounceTimer);
+        const query = document.getElementById("mapSearchBox").value;
+
+        if (query.length < 3) {
+            document.getElementById("suggestionsDropdown").style.display = "none";
+            return;
+        }
+
+        // Wait 400ms after typing stops before searching (avoids too many requests while typing)
+        searchDebounceTimer = setTimeout(() => {
+            fetch("https://nominatim.openstreetmap.org/search?format=json&limit=5&q=" + encodeURIComponent(query))
+                .then(response => response.json())
+                .then(results => {
+                    const dropdown = document.getElementById("suggestionsDropdown");
+                    dropdown.innerHTML = "";
+
+                    if (results.length === 0) {
+                        dropdown.style.display = "none";
+                        return;
+                    }
+
+                    results.forEach(place => {
+                        const item = document.createElement("div");
+                        item.innerText = place.display_name;
+                        item.style.padding = "8px";
+                        item.style.cursor = "pointer";
+                        item.style.borderBottom = "1px solid #eee";
+                        item.onmouseover = function() { item.style.backgroundColor = "#f0f2f5"; };
+                        item.onmouseout = function() { item.style.backgroundColor = "white"; };
+                        item.onclick = function() {
+                            selectSearchResult(place);
+                        };
+                        dropdown.appendChild(item);
+                    });
+
+                    dropdown.style.display = "block";
+                })
+                .catch(error => console.error("Error searching location:", error));
+        }, 400);
+    }
+
+    function selectSearchResult(place) {
+        const lat = parseFloat(place.lat);
+        const lon = parseFloat(place.lon);
+
+        stopMap.setView([lat, lon], 15);
+
+        document.getElementById("mapSearchBox").value = place.display_name;
+        document.getElementById("suggestionsDropdown").style.display = "none";
+    }
+
+
+    let stopSelectionMarker = null;
+
+    stopMap.on('click', function(e) {
+        const lat = e.latlng.lat;
+        const lng = e.latlng.lng;
+
+        document.getElementById("stopLatitude").value = lat.toFixed(6);
+        document.getElementById("stopLongitude").value = lng.toFixed(6);
+
+        if (stopSelectionMarker) {
+            stopSelectionMarker.setLatLng([lat, lng]);
+        } else {
+            stopSelectionMarker = L.marker([lat, lng]).addTo(stopMap);
+        }
+    });
+    // ---------- BUS ----------
+    function addBus() {
+        const data = {
+            busNumber: document.getElementById("busNumber").value,
+            capacity: parseInt(document.getElementById("busCapacity").value),
+            status: document.getElementById("busStatus").value
+        };
+
+        const url = editingBusId ? BASE_URL + "/buses/" + editingBusId : BASE_URL + "/buses";
+        const method = editingBusId ? "PUT" : "POST";
+
+        fetch(url, {
+            method: method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        })
+            .then(response => response.json())
+            .then(result => {
+                document.getElementById("busMessage").innerText = editingBusId ?
+                    "Bus updated successfully." : "Bus added successfully (ID: " + result.busId + ")";
+                editingBusId = null;
+                document.getElementById("busNumber").value = "";
+                document.getElementById("busCapacity").value = "";
+                document.getElementById("busStatus").value = "";
+                loadBuses();
+            })
+            .catch(error => {
+                document.getElementById("busMessage").innerText = "Error saving bus.";
+                console.error(error);
+            });
+    }
+
+    function loadBuses() {
+        fetch(BASE_URL + "/buses")
+            .then(response => response.json())
+            .then(buses => {
+                const tbody = document.querySelector("#busTable tbody");
+                tbody.innerHTML = "";
+                buses.forEach(bus => {
+                    tbody.innerHTML += "<tr><td>" + bus.busId + "</td><td>" + bus.busNumber + "</td><td>" + bus.capacity + "</td><td>" + bus.status + "</td>" +
+                        "<td><button onclick='editBus(" + bus.busId + ", \"" + bus.busNumber + "\", " + bus.capacity + ", \"" + bus.status + "\")'>Edit</button> " +
+                        "<button onclick='deleteBus(" + bus.busId + ")'>Delete</button></td></tr>";
+                });
+
+                const busSelect = document.getElementById("assignBusId");
+                busSelect.innerHTML = "<option value=''>Select Bus</option>";
+                buses.forEach(bus => {
+                    busSelect.innerHTML += "<option value='" + bus.busId + "'>" + bus.busNumber + "</option>";
+                });
+            });
+    }
+
+    let editingBusId = null;
+
+    function editBus(busId, busNumber, capacity, status) {
+        editingBusId = busId;
+        document.getElementById("busNumber").value = busNumber;
+        document.getElementById("busCapacity").value = capacity;
+        document.getElementById("busStatus").value = status;
+        document.getElementById("busMessage").innerText = "Editing Bus ID " + busId + " - update fields above and click Add Bus to save changes.";
+    }
+
+    function deleteBus(busId) {
+        if (!confirm("Are you sure you want to delete this bus?")) return;
+
+        fetch(BASE_URL + "/buses/" + busId, {
+            method: "DELETE"
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Cannot delete this bus - it is currently linked to an assignment. Please remove the related assignment first.");
+                }
+                document.getElementById("busMessage").innerText = "Bus deleted.";
+                loadBuses();
+            })
+            .catch(error => {
+                document.getElementById("busMessage").innerText = error.message;
+                console.error(error);
+            });
+    }
+
+    // ---------- ROUTE ----------
+    function addRoute() {
+        const data = {
+            routeName: document.getElementById("routeName").value,
+            source: document.getElementById("routeSource").value,
+            destination: document.getElementById("routeDestination").value
+        };
+
+        const url = editingRouteId ? BASE_URL + "/routes/" + editingRouteId : BASE_URL + "/routes";
+        const method = editingRouteId ? "PUT" : "POST";
+
+        fetch(url, {
+            method: method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        })
+            .then(response => response.json())
+            .then(result => {
+                document.getElementById("routeMessage").innerText = editingRouteId ?
+                    "Route updated successfully." : "Route added successfully (ID: " + result.routeId + ")";
+                editingRouteId = null;
+                document.getElementById("routeName").value = "";
+                document.getElementById("routeSource").value = "";
+                document.getElementById("routeDestination").value = "";
+                loadRoutes();
+            })
+            .catch(error => {
+                document.getElementById("routeMessage").innerText = "Error saving route.";
+                console.error(error);
+            });
+    }
+
+    function loadRoutes() {
+        fetch(BASE_URL + "/routes")
+            .then(response => response.json())
+            .then(routes => {
+                const tbody = document.querySelector("#routeTable tbody");
+                tbody.innerHTML = "";
+                routes.forEach(route => {
+                    tbody.innerHTML += "<tr><td>" + route.routeId + "</td><td>" + route.routeName + "</td><td>" + route.source + "</td><td>" + route.destination + "</td>" +
+                        "<td><button onclick='editRoute(" + route.routeId + ", \"" + route.routeName + "\", \"" + route.source + "\", \"" + route.destination + "\")'>Edit</button> " +
+                        "<button onclick='deleteRoute(" + route.routeId + ")'>Delete</button> " +
+                        "<button onclick='createReverseRoute(" + route.routeId + ")'>Create Reverse</button></td></tr>";
+                });
+
+                const routeSelect = document.getElementById("assignRouteId");
+                routeSelect.innerHTML = "<option value=''>Select Route</option>";
+                routes.forEach(route => {
+                    routeSelect.innerHTML += "<option value='" + route.routeId + "'>" + route.routeName + " (" + route.source + " → " + route.destination + ")</option>";
+                });
+
+                const routeStopSelect = document.getElementById("routeStopRouteId");
+                routeStopSelect.innerHTML = "<option value=''>Select Route</option>";
+                const viewRouteStopSelect = document.getElementById("viewRouteStopsRouteId");
+                viewRouteStopSelect.innerHTML = "<option value=''>Select Route to View</option>";
+                routes.forEach(route => {
+                    routeStopSelect.innerHTML += "<option value='" + route.routeId + "'>" + route.routeName + "</option>";
+                    viewRouteStopSelect.innerHTML += "<option value='" + route.routeId + "'>" + route.routeName + "</option>";
+                });
+            });
+    }
+
+    let editingRouteId = null;
+
+    function editRoute(routeId, routeName, source, destination) {
+        editingRouteId = routeId;
+        document.getElementById("routeName").value = routeName;
+        document.getElementById("routeSource").value = source;
+        document.getElementById("routeDestination").value = destination;
+        document.getElementById("routeMessage").innerText = "Editing Route ID " + routeId + " - update fields above and click Add Route to save changes.";
+    }
+
+    function deleteRoute(routeId) {
+        if (!confirm("Are you sure you want to delete this route?")) return;
+
+        fetch(BASE_URL + "/routes/" + routeId, {
+            method: "DELETE"
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Cannot delete this route - it is currently linked to an assignment or route_stop. Please remove those first.");
+                }
+                document.getElementById("routeMessage").innerText = "Route deleted.";
+                loadRoutes();
+            })
+            .catch(error => {
+                document.getElementById("routeMessage").innerText = error.message;
+                console.error(error);
+            });
+    }
+
+
+    function createReverseRoute(routeId) {
+        if (!confirm("This will create a new reversed route with all stops flipped. Continue?")) return;
+
+        fetch(BASE_URL + "/search/create-reverse/" + routeId, {
+            method: "POST"
+        })
+            .then(response => response.json())
+            .then(result => {
+                alert("Reverse route created: " + result.routeName);
+                loadRoutes();
+            })
+            .catch(error => {
+                alert("Error creating reverse route.");
+                console.error(error);
+            });
+    }
+
+    // ---------- DRIVER ----------
+    function addDriver() {
+        const data = {
+            name: document.getElementById("driverName").value,
+            phone: document.getElementById("driverPhone").value,
+            licenseNumber: document.getElementById("driverLicense").value,
+            username: document.getElementById("driverUsername").value,
+            password: document.getElementById("driverPassword").value
+        };
+
+        const url = editingDriverId ? BASE_URL + "/drivers/" + editingDriverId : BASE_URL + "/drivers";
+        const method = editingDriverId ? "PUT" : "POST";
+
+        fetch(url, {
+            method: method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        })
+            .then(response => response.json())
+            .then(result => {
+                document.getElementById("driverMessage").innerText = editingDriverId ?
+                    "Driver updated successfully." : "Driver added successfully (ID: " + result.driverId + ")";
+                editingDriverId = null;
+                document.getElementById("driverName").value = "";
+                document.getElementById("driverPhone").value = "";
+                document.getElementById("driverLicense").value = "";
+                document.getElementById("driverUsername").value = "";
+                document.getElementById("driverPassword").value = "";
+                loadDrivers();
+            })
+            .catch(error => {
+                document.getElementById("driverMessage").innerText = "Error saving driver.";
+                console.error(error);
+            });
+    }
+
+
+    function loadDrivers() {
+        fetch(BASE_URL + "/drivers")
+            .then(response => response.json())
+            .then(drivers => {
+                const tbody = document.querySelector("#driverTable tbody");
+                tbody.innerHTML = "";
+                drivers.forEach(driver => {
+                    tbody.innerHTML += "<tr><td>" + driver.driverId + "</td><td>" + driver.name + "</td><td>" + driver.phone + "</td><td>" + driver.username + "</td>" +
+                        "<td><button onclick='editDriver(" + driver.driverId + ", \"" + driver.name + "\", \"" + driver.phone + "\", \"" + driver.licenseNumber + "\", \"" + driver.username + "\", \"" + driver.password + "\")'>Edit</button> " +
+                        "<button onclick='deleteDriver(" + driver.driverId + ")'>Delete</button></td></tr>";
+                });
+
+                const driverSelect = document.getElementById("assignDriverId");
+                driverSelect.innerHTML = "<option value=''>Select Driver</option>";
+                drivers.forEach(driver => {
+                    driverSelect.innerHTML += "<option value='" + driver.driverId + "'>" + driver.name + " (" + driver.username + ")</option>";
+                });
+            });
+    }
+
+    let editingDriverId = null;
+
+    function editDriver(driverId, name, phone, licenseNumber, username, password) {
+        editingDriverId = driverId;
+        document.getElementById("driverName").value = name;
+        document.getElementById("driverPhone").value = phone;
+        document.getElementById("driverLicense").value = licenseNumber;
+        document.getElementById("driverUsername").value = username;
+        document.getElementById("driverPassword").value = password;
+        document.getElementById("driverMessage").innerText = "Editing Driver ID " + driverId + " - update fields above and click Add Driver to save changes.";
+    }
+
+    function deleteDriver(driverId) {
+        if (!confirm("Are you sure you want to delete this driver?")) return;
+
+        fetch(BASE_URL + "/drivers/" + driverId, {
+            method: "DELETE"
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Cannot delete this driver - they are currently linked to an assignment. Please remove it first.");
+                }
+                document.getElementById("driverMessage").innerText = "Driver deleted.";
+                loadDrivers();
+            })
+            .catch(error => {
+                document.getElementById("driverMessage").innerText = error.message;
+                console.error(error);
+            });
+    }
+
+    // ---------- CONDUCTOR ----------
+    function addConductor() {
+        const data = {
+            name: document.getElementById("conductorName").value,
+            phone: document.getElementById("conductorPhone").value,
+            username: document.getElementById("conductorUsername").value,
+            password: document.getElementById("conductorPassword").value
+        };
+
+        const url = editingConductorId ? BASE_URL + "/conductors/" + editingConductorId : BASE_URL + "/conductors";
+        const method = editingConductorId ? "PUT" : "POST";
+
+        fetch(url, {
+            method: method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        })
+            .then(response => response.json())
+            .then(result => {
+                document.getElementById("conductorMessage").innerText = editingConductorId ?
+                    "Conductor updated successfully." : "Conductor added successfully (ID: " + result.conductorId + ")";
+                editingConductorId = null;
+                document.getElementById("conductorName").value = "";
+                document.getElementById("conductorPhone").value = "";
+                document.getElementById("conductorUsername").value = "";
+                document.getElementById("conductorPassword").value = "";
+                loadConductors();
+            })
+            .catch(error => {
+                document.getElementById("conductorMessage").innerText = "Error saving conductor.";
+                console.error(error);
+            });
+    }
+
+    function loadConductors() {
+        fetch(BASE_URL + "/conductors")
+            .then(response => response.json())
+            .then(conductors => {
+                const tbody = document.querySelector("#conductorTable tbody");
+                tbody.innerHTML = "";
+                conductors.forEach(conductor => {
+                    tbody.innerHTML += "<tr><td>" + conductor.conductorId + "</td><td>" + conductor.name + "</td><td>" + conductor.phone + "</td><td>" + conductor.username + "</td>" +
+                        "<td><button onclick='editConductor(" + conductor.conductorId + ", \"" + conductor.name + "\", \"" + conductor.phone + "\", \"" + conductor.username + "\", \"" + conductor.password + "\")'>Edit</button> " +
+                        "<button onclick='deleteConductor(" + conductor.conductorId + ")'>Delete</button></td></tr>";
+                });
+
+                const conductorSelect = document.getElementById("assignConductorId");
+                conductorSelect.innerHTML = "<option value=''>Select Conductor</option>";
+                conductors.forEach(conductor => {
+                    conductorSelect.innerHTML += "<option value='" + conductor.conductorId + "'>" + conductor.name + " (" + conductor.username + ")</option>";
+                });
+            });
+    }
+
+    let editingConductorId = null;
+
+    function editConductor(conductorId, name, phone, username, password) {
+        editingConductorId = conductorId;
+        document.getElementById("conductorName").value = name;
+        document.getElementById("conductorPhone").value = phone;
+        document.getElementById("conductorUsername").value = username;
+        document.getElementById("conductorPassword").value = password;
+        document.getElementById("conductorMessage").innerText = "Editing Conductor ID " + conductorId + " - update fields above and click Add Conductor to save changes.";
+    }
+
+    function deleteConductor(conductorId) {
+        if (!confirm("Are you sure you want to delete this conductor?")) return;
+
+        fetch(BASE_URL + "/conductors/" + conductorId, {
+            method: "DELETE"
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Cannot delete this conductor - they are currently linked to an assignment. Please remove it first.");
+                }
+                document.getElementById("conductorMessage").innerText = "Conductor deleted.";
+                loadConductors();
+            })
+            .catch(error => {
+                document.getElementById("conductorMessage").innerText = error.message;
+                console.error(error);
+            });
+    }
+
+    // ---------- STOP ----------
+    function addStop() {
+        const data = {
+            stopName: document.getElementById("stopName").value,
+            latitude: parseFloat(document.getElementById("stopLatitude").value),
+            longitude: parseFloat(document.getElementById("stopLongitude").value)
+        };
+
+        const url = editingStopId ? BASE_URL + "/stops/" + editingStopId : BASE_URL + "/stops";
+        const method = editingStopId ? "PUT" : "POST";
+
+        fetch(url, {
+            method: method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        })
+            .then(response => response.json())
+            .then(result => {
+                document.getElementById("stopMessage").innerText = editingStopId ?
+                    "Stop updated successfully." : "Stop added successfully (ID: " + result.stopId + ")";
+                editingStopId = null;
+                document.getElementById("stopName").value = "";
+                document.getElementById("stopLatitude").value = "";
+                document.getElementById("stopLongitude").value = "";
+                loadStops();
+            })
+            .catch(error => {
+                document.getElementById("stopMessage").innerText = "Error saving stop.";
+                console.error(error);
+            });
+    }
+
+    function loadStops() {
+        fetch(BASE_URL + "/stops")
+            .then(response => response.json())
+            .then(stops => {
+                const tbody = document.querySelector("#stopTable tbody");
+                tbody.innerHTML = "";
+                stops.forEach(stop => {
+                    tbody.innerHTML += "<tr><td>" + stop.stopId + "</td><td>" + stop.stopName + "</td><td>" + stop.latitude + "</td><td>" + stop.longitude + "</td>" +
+                        "<td><button onclick='editStop(" + stop.stopId + ", \"" + stop.stopName + "\", " + stop.latitude + ", " + stop.longitude + ")'>Edit</button> " +
+                        "<button onclick='deleteStop(" + stop.stopId + ")'>Delete</button></td></tr>";
+                });
+
+                const routeStopStopSelect = document.getElementById("routeStopStopId");
+                routeStopStopSelect.innerHTML = "<option value=''>Select Stop</option>";
+                stops.forEach(stop => {
+                    routeStopStopSelect.innerHTML += "<option value='" + stop.stopId + "'>" + stop.stopName + "</option>";
+                });
+            });
+    }
+
+    function addRouteStop() {
+        const routeId = document.getElementById("routeStopRouteId").value;
+        const stopId = document.getElementById("routeStopStopId").value;
+        const stopOrder = document.getElementById("routeStopOrder").value;
+
+        if (!routeId || !stopId || !stopOrder) {
+            alert("Please select a Route, a Stop, and enter a Stop Order.");
+            return;
+        }
+
+        const data = {
+            routeId: parseInt(routeId),
+            stopId: parseInt(stopId),
+            stopOrder: parseInt(stopOrder)
+        };
+
+        fetch(BASE_URL + "/route-stops", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        })
+            .then(response => response.json())
+            .then(result => {
+                document.getElementById("routeStopMessage").innerText = "Stop added to route successfully.";
+                document.getElementById("routeStopOrder").value = "";
+                // Refresh the view if currently viewing this same route
+                if (document.getElementById("viewRouteStopsRouteId").value === routeId) {
+                    loadRouteStopsForRoute();
+                }
+            })
+            .catch(error => {
+                document.getElementById("routeStopMessage").innerText = "Error adding stop to route.";
+                console.error(error);
+            });
+    }
+
+    function loadRouteStopsForRoute() {
+        const routeId = document.getElementById("viewRouteStopsRouteId").value;
+        const tbody = document.querySelector("#routeStopTable tbody");
+        tbody.innerHTML = "";
+
+        if (!routeId) return;
+
+        Promise.all([
+            fetch(BASE_URL + "/route-stops").then(r => r.json()),
+            fetch(BASE_URL + "/stops").then(r => r.json())
+        ]).then(([allRouteStops, allStops]) => {
+            const stopsForThisRoute = allRouteStops.filter(rs => rs.routeId == routeId);
+            stopsForThisRoute.sort((a, b) => a.stopOrder - b.stopOrder);
+
+            stopsForThisRoute.forEach(rs => {
+                const stop = allStops.find(s => s.stopId === rs.stopId);
+                const stopName = stop ? stop.stopName : ("Stop ID " + rs.stopId);
+                tbody.innerHTML += "<tr><td>" + rs.stopOrder + "</td><td>" + stopName + "</td>" +
+                    "<td><button onclick='deleteRouteStop(" + rs.id + ")'>Remove</button></td></tr>";
+            });
+        });
+    }
+
+    function deleteRouteStop(routeStopId) {
+        if (!confirm("Remove this stop from the route?")) return;
+
+        fetch(BASE_URL + "/route-stops/" + routeStopId, {
+            method: "DELETE"
+        })
+            .then(() => {
+                loadRouteStopsForRoute();
+            })
+            .catch(error => console.error(error));
+    }
+
+    let editingStopId = null;
+
+    function editStop(stopId, stopName, latitude, longitude) {
+        editingStopId = stopId;
+        document.getElementById("stopName").value = stopName;
+        document.getElementById("stopLatitude").value = latitude;
+        document.getElementById("stopLongitude").value = longitude;
+        document.getElementById("stopMessage").innerText = "Editing Stop ID " + stopId + " - update fields above (or click map) and click Add Stop to save changes.";
+    }
+
+    function deleteStop(stopId) {
+        if (!confirm("Are you sure you want to delete this stop?")) return;
+
+        fetch(BASE_URL + "/stops/" + stopId, {
+            method: "DELETE"
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Cannot delete this stop - it is currently linked to a route. Please remove it from the route first.");
+                }
+                document.getElementById("stopMessage").innerText = "Stop deleted.";
+                loadStops();
+            })
+            .catch(error => {
+                document.getElementById("stopMessage").innerText = error.message;
+                console.error(error);
+            });
+    }
+
+    // ---------- ASSIGNMENT ----------
+    function addAssignment() {
+        const busId = document.getElementById("assignBusId").value;
+        const driverId = document.getElementById("assignDriverId").value;
+        const conductorId = document.getElementById("assignConductorId").value;
+        const routeId = document.getElementById("assignRouteId").value;
+        const assignmentDate = document.getElementById("assignDate").value;
+
+        if (!busId || !driverId || !conductorId || !routeId || !assignmentDate) {
+            alert("Please select a Bus, Driver, Conductor, Route, and Date before creating an assignment. If a dropdown is empty, add that item first in its section above.");
+            return;
+        }
+
+        const data = {
+            busId: parseInt(busId),
+            driverId: parseInt(driverId),
+            conductorId: parseInt(conductorId),
+            routeId: parseInt(routeId),
+            assignmentDate: assignmentDate,
+            shift: document.getElementById("assignShift").value
+        };
+
+        const url = editingAssignmentId ? BASE_URL + "/assignments/" + editingAssignmentId : BASE_URL + "/assignments";
+        const method = editingAssignmentId ? "PUT" : "POST";
+
+        fetch(url, {
+            method: method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        })
+            .then(response => {
+                return response.text().then(text => {
+                    if (!response.ok) {
+                        throw new Error(text);
+                    }
+                    return text ? JSON.parse(text) : null;
+                });
+            })
+            .then(result => {
+                const message = editingAssignmentId ?
+                    "Assignment updated successfully." : "Assignment created successfully (ID: " + result.assignmentId + ")";
+                document.getElementById("assignmentMessage").innerText = message;
+                alert(message);
+                editingAssignmentId = null;
+                document.getElementById("assignBusId").value = "";
+                document.getElementById("assignDriverId").value = "";
+                document.getElementById("assignConductorId").value = "";
+                document.getElementById("assignRouteId").value = "";
+                document.getElementById("assignDate").value = "";
+                loadAssignments();
+            })
+            .catch(error => {
+                document.getElementById("assignmentMessage").innerText = error.message;
+                alert("Error: " + error.message);
+                console.error(error);
+            });
+    }
+
+    function loadAssignments() {
+        Promise.all([
+            fetch(BASE_URL + "/assignments").then(r => r.json()),
+            fetch(BASE_URL + "/buses").then(r => r.json()),
+            fetch(BASE_URL + "/drivers").then(r => r.json()),
+            fetch(BASE_URL + "/conductors").then(r => r.json()),
+            fetch(BASE_URL + "/routes").then(r => r.json())
+        ]).then(([assignments, buses, drivers, conductors, routes]) => {
+
+            const showTodayOnly = document.getElementById("showTodayOnly").checked;
+            const today = new Date().toISOString().slice(0, 10);
+
+            const tbody = document.querySelector("#assignmentTable tbody");
+            tbody.innerHTML = "";
+
+            assignments.forEach(a => {
+                if (showTodayOnly && a.assignmentDate !== today) {
+                    return;
+                }
+
+                const bus = buses.find(b => b.busId === a.busId);
+                const driver = drivers.find(d => d.driverId === a.driverId);
+                const conductor = conductors.find(c => c.conductorId === a.conductorId);
+                const route = routes.find(r => r.routeId === a.routeId);
+
+                const busLabel = bus ? (bus.busNumber + " (ID:" + bus.busId + ")") : ("Bus ID " + a.busId);
+                const driverLabel = driver ? (driver.name + " (ID:" + driver.driverId + ")") : ("Driver ID " + a.driverId);
+                const conductorLabel = conductor ? (conductor.name + " (ID:" + conductor.conductorId + ")") : ("Conductor ID " + a.conductorId);
+                const routeLabel = route ? (route.routeName + " (ID:" + route.routeId + ")") : ("Route ID " + a.routeId);
+
+                tbody.innerHTML += "<tr><td>" + a.assignmentId + "</td><td>" + busLabel + "</td><td>" + driverLabel + "</td><td>" + conductorLabel + "</td><td>" + routeLabel + "</td><td>" + a.assignmentDate + "</td><td>" + a.shift + "</td>" +
+                    "<td><button onclick='editAssignment(" + a.assignmentId + ", " + a.busId + ", " + a.driverId + ", " + a.conductorId + ", " + a.routeId + ", \"" + a.assignmentDate + "\", \"" + a.shift + "\")'>Edit</button> " +
+                    "<button onclick='deleteAssignment(" + a.assignmentId + ")'>Delete</button></td></tr>";
+            });
+        });
+    }
+
+    let editingAssignmentId = null;
+
+    function editAssignment(assignmentId, busId, driverId, conductorId, routeId, assignmentDate, shift) {
+        editingAssignmentId = assignmentId;
+        document.getElementById("assignBusId").value = busId;
+        document.getElementById("assignDriverId").value = driverId;
+        document.getElementById("assignConductorId").value = conductorId;
+        document.getElementById("assignRouteId").value = routeId;
+        document.getElementById("assignDate").value = assignmentDate;
+        document.getElementById("assignShift").value = shift;
+        document.getElementById("assignmentMessage").innerText = "Editing Assignment ID " + assignmentId + " - update fields above and click Create Assignment to save changes.";
+    }
+
+    function deleteAssignment(assignmentId) {
+        if (!confirm("Are you sure you want to delete this assignment?")) return;
+
+        fetch(BASE_URL + "/assignments/" + assignmentId, {
+            method: "DELETE"
+        })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Cannot delete this assignment - it may have live location records linked to it.");
+                }
+                document.getElementById("assignmentMessage").innerText = "Assignment deleted.";
+                loadAssignments();
+            })
+            .catch(error => {
+                document.getElementById("assignmentMessage").innerText = error.message;
+                console.error(error);
+            });
+    }
+
+    function refreshAssignmentDropdowns() {
+        const selectedDate = document.getElementById("assignDate").value;
+        const selectedShift = document.getElementById("assignShift").value;
+
+        if (!selectedDate) return; // wait until a date is picked
+
+        Promise.all([
+            fetch(BASE_URL + "/assignments").then(r => r.json()),
+            fetch(BASE_URL + "/drivers").then(r => r.json()),
+            fetch(BASE_URL + "/conductors").then(r => r.json())
+        ]).then(([allAssignments, allDrivers, allConductors]) => {
+
+            // Find driver/conductor IDs already booked for this date+shift
+            // (excluding the assignment currently being edited, if any)
+            const bookedDriverIds = new Set();
+            const bookedConductorIds = new Set();
+
+            allAssignments.forEach(a => {
+                if (editingAssignmentId && a.assignmentId === editingAssignmentId) return;
+
+                if (a.assignmentDate === selectedDate && a.shift === selectedShift) {
+                    bookedDriverIds.add(a.driverId);
+                    bookedConductorIds.add(a.conductorId);
+                }
+            });
+
+            // Rebuild the Driver dropdown, excluding booked ones
+            const driverSelect = document.getElementById("assignDriverId");
+            const currentDriverValue = driverSelect.value;
+            driverSelect.innerHTML = "<option value=''>Select Driver</option>";
+            allDrivers.forEach(driver => {
+                if (!bookedDriverIds.has(driver.driverId)) {
+                    driverSelect.innerHTML += "<option value='" + driver.driverId + "'>" + driver.name + " (" + driver.username + ")</option>";
+                }
+            });
+            driverSelect.value = currentDriverValue; // try to preserve selection if still valid
+
+            // Rebuild the Conductor dropdown, excluding booked ones
+            const conductorSelect = document.getElementById("assignConductorId");
+            const currentConductorValue = conductorSelect.value;
+            conductorSelect.innerHTML = "<option value=''>Select Conductor</option>";
+            allConductors.forEach(conductor => {
+                if (!bookedConductorIds.has(conductor.conductorId)) {
+                    conductorSelect.innerHTML += "<option value='" + conductor.conductorId + "'>" + conductor.name + " (" + conductor.username + ")</option>";
+                }
+            });
+            conductorSelect.value = currentConductorValue;
+        });
+    }
+
+    // Load all existing data on page load
+    loadBuses();
+    loadRoutes();
+    loadDrivers();
+    loadConductors();
+    loadStops();
+    loadAssignments();
+</script>
+
+</body>
+</html>

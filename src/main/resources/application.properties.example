@@ -1,0 +1,8 @@
+spring.application.name=transittrack
+spring.datasource.url=jdbc:mysql://localhost:3306/transittrack_new
+spring.datasource.username=root
+spring.datasource.password=your_password_here
+
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+server.port=8081
